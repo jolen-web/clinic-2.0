@@ -1,0 +1,186 @@
+{
+    "version": "1.0",
+    "description": "Skill activation triggers for Claude Code. Controls when skills automatically suggest or block actions.",
+    "skills": {
+        "skill-developer": {
+            "type": "domain",
+            "enforcement": "suggest",
+            "priority": "high",
+            "description": "Meta-skill for creating and managing Claude Code skills",
+            "promptTriggers": {
+                "keywords": [
+                    "skill system",
+                    "create skill",
+                    "add skill",
+                    "skill triggers",
+                    "skill rules",
+                    "hook system",
+                    "skill development",
+                    "skill-rules.json"
+                ],
+                "intentPatterns": [
+                    "(how do|how does|explain).*?skill",
+                    "(create|add|modify|build).*?skill",
+                    "skill.*?(work|trigger|activate|system)"
+                ]
+            }
+        },
+        "python-backend-guidelines": {
+            "type": "domain",
+            "enforcement": "suggest",
+            "priority": "high",
+            "description": "Python backend development patterns for Flask/FastAPI applications",
+            "promptTriggers": {
+                "keywords": [
+                    "backend",
+                    "python backend",
+                    "flask",
+                    "fastapi",
+                    "api endpoint",
+                    "route",
+                    "routing",
+                    "API",
+                    "endpoint",
+                    "middleware",
+                    "validation",
+                    "database",
+                    "supabase",
+                    "orm",
+                    "sqlalchemy"
+                ],
+                "intentPatterns": [
+                    "(create|add|implement|build).*?(route|endpoint|API|view|handler)",
+                    "(fix|handle|debug).*?(error|exception|backend)",
+                    "(add|implement).*?(middleware|validation|error.*?handling)",
+                    "(organize|structure|refactor).*?(backend|API)",
+                    "(how to|best practice).*?(python|flask|backend|route|API)"
+                ]
+            },
+            "fileTriggers": {
+                "pathPatterns": [
+                    "api/**/*.py",
+                    "**/*_api.py",
+                    "**/routes/**/*.py",
+                    "**/views/**/*.py",
+                    "**/handlers/**/*.py"
+                ],
+                "pathExclusions": [
+                    "**/*_test.py",
+                    "**/test_*.py",
+                    "**/__pycache__/**"
+                ],
+                "contentPatterns": [
+                    "@app\\.route",
+                    "@router\\.",
+                    "from flask import",
+                    "from fastapi import",
+                    "def.*\\(.*request.*\\):",
+                    "supabase\\."
+                ]
+            }
+        },
+        "html-template-guidelines": {
+            "type": "guardrail",
+            "enforcement": "suggest",
+            "priority": "high",
+            "description": "HTML template best practices and patterns",
+            "promptTriggers": {
+                "keywords": [
+                    "template",
+                    "HTML",
+                    "form",
+                    "UI",
+                    "interface",
+                    "page",
+                    "modal",
+                    "styling",
+                    "frontend",
+                    "jinja",
+                    "jinja2"
+                ],
+                "intentPatterns": [
+                    "(create|add|make|build|update|modify|edit).*?(template|HTML|page|form|UI)",
+                    "(how to|best practice).*?(template|HTML|jinja)",
+                    "(style|design|layout).*?(template|page|HTML)"
+                ]
+            },
+            "fileTriggers": {
+                "pathPatterns": [
+                    "api/templates/**/*.html",
+                    "**/templates/**/*.html",
+                    "static/**/*.css",
+                    "static/**/*.js"
+                ],
+                "pathExclusions": [
+                    "**/node_modules/**",
+                    "**/.git/**"
+                ],
+                "contentPatterns": [
+                    "{% ",
+                    "{{ ",
+                    "<form",
+                    "<script>",
+                    "class=\"",
+                    "id=\""
+                ]
+            }
+        },
+        "api-testing": {
+            "type": "domain",
+            "enforcement": "suggest",
+            "priority": "high",
+            "description": "Testing Python API endpoints and routes",
+            "promptTriggers": {
+                "keywords": [
+                    "test route",
+                    "test endpoint",
+                    "test API",
+                    "route testing",
+                    "API testing",
+                    "pytest",
+                    "unittest",
+                    "test client",
+                    "integration test"
+                ],
+                "intentPatterns": [
+                    "(test|debug|verify).*?(route|endpoint|API)",
+                    "(how to|how do I).*?test.*?(route|endpoint|API)",
+                    "(write|create|add).*?(test|unittest|pytest)"
+                ]
+            },
+            "fileTriggers": {
+                "pathPatterns": [
+                    "**/test_*.py",
+                    "**/*_test.py",
+                    "**/tests/**/*.py"
+                ],
+                "contentPatterns": [
+                    "def test_",
+                    "class Test",
+                    "import pytest",
+                    "import unittest",
+                    "client\\.get",
+                    "client\\.post"
+                ]
+            }
+        }
+    },
+    "notes": {
+        "enforcement_types": {
+            "suggest": "Skill suggestion appears but doesn't block execution",
+            "block": "Requires skill to be used before proceeding (guardrail)",
+            "warn": "Shows warning but allows proceeding"
+        },
+        "priority_levels": {
+            "critical": "Highest - Always trigger when matched",
+            "high": "Important - Trigger for most matches",
+            "medium": "Moderate - Trigger for clear matches",
+            "low": "Optional - Trigger only for explicit matches"
+        },
+        "customization": {
+            "pathPatterns": "Adjust to match your project structure",
+            "keywords": "Add domain-specific terms relevant to your project",
+            "intentPatterns": "Use regex for flexible user intent matching"
+        }
+    }
+}

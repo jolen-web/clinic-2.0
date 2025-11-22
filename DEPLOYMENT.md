@@ -1,184 +1,37 @@
-# Deploying CMSC 173 Presenter App to Vercel
+# Deployment Guide: Vercel + Supabase
 
-This guide walks you through deploying the Flask-based presenter app to Vercel.
+Complete guide for deploying the Presenter App to production.
 
 ## Prerequisites
 
-1. A Vercel account (sign up at https://vercel.com)
-2. Vercel CLI installed: `npm install -g vercel`
-3. Git repository with your code
-4. Supabase project (optional, for analytics and group portal features)
+- [x] Vercel account
+- [x] Supabase project created
+- [x] Git repository connected to Vercel
+- [x] Domain name (optional)
 
-## Environment Variables
+---
 
-Before deploying, you'll need to set up the following environment variables in your Vercel project:
+## 1. Supabase Setup
 
-### Required for Supabase Features:
-- `SUPABASE_URL` - Your Supabase project URL
-- `SUPABASE_ANON_KEY` - Your Supabase anonymous key
+### Database Schema
 
-### Required for Admin Portal:
-- `FLASK_SECRET_KEY` - A random secret key for session management
-- `ADMIN_USERNAME` - Admin username for group portal management
-- `ADMIN_PASSWORD` - Admin password for group portal management
+Ensure your Supabase database has all required tables. Check `api/index.py` comments for schema requirements.
 
-## Deployment Steps
+**Key Tables:**
+- `groups` - Student group information
+- `group_members` - Members in each group
+- `group_documents` - Document uploads
+- `project_stages` - Project milestone stages
+- `stage_documents` - Stage-specific documents
+- `project_models` - AI model configurations
+- `group_submissions` - Student submissions
+- `group_feedback` - Instructor feedback
+- `module_views` - View tracking
 
-### Method 1: Deploy via Vercel CLI (Recommended)
+### Required Supabase Functions
 
-1. **Install Vercel CLI** (if not already installed):
-   ```bash
-   npm install -g vercel
-   ```
-
-2. **Navigate to the presenter_app directory**:
-   ```bash
-   cd presenter_app
-   ```
-
-3. **Login to Vercel**:
-   ```bash
-   vercel login
-   ```
-
-4. **Deploy**:
-   ```bash
-   vercel
-   ```
-
-   Follow the prompts:
-   - Set up and deploy? **Y**
-   - Which scope? Select your account
-   - Link to existing project? **N** (first time) or **Y** (subsequent deploys)
-   - What's your project's name? **cmsc173-presenter** (or your preferred name)
-   - In which directory is your code located? **./** (current directory)
-
-5. **Set environment variables**:
-   ```bash
-   vercel env add SUPABASE_URL
-   vercel env add SUPABASE_ANON_KEY
-   vercel env add FLASK_SECRET_KEY
-   vercel env add ADMIN_USERNAME
-   vercel env add ADMIN_PASSWORD
-   ```
-
-   Or set them via the Vercel dashboard:
-   - Go to your project settings
-   - Navigate to "Environment Variables"
-   - Add each variable for Production, Preview, and Development
-
-6. **Deploy to production**:
-   ```bash
-   vercel --prod
-   ```
-
-### Method 2: Deploy via GitHub Integration
-
-1. **Push your code to GitHub**:
-   ```bash
-   git add .
-   git commit -m "Prepare for Vercel deployment"
-   git push origin main
-   ```
-
-2. **Import project in Vercel**:
-   - Go to https://vercel.com/new
-   - Click "Import Git Repository"
-   - Select your repository
-   - Configure project:
-     - **Root Directory**: `presenter_app`
-     - **Framework Preset**: Other
-     - **Build Command**: (leave empty)
-     - **Output Directory**: (leave empty)
-
-3. **Add environment variables**:
-   - In the project settings, add all required environment variables
-   - Make sure to add them for all environments (Production, Preview, Development)
-
-4. **Deploy**:
-   - Click "Deploy"
-   - Vercel will automatically deploy on every push to your main branch
-
-## Vercel Configuration
-
-The app is configured via `vercel.json`:
-
-```json
-{
-  "builds": [
-    {
-      "src": "api/index.py",
-      "use": "@vercel/python",
-      "config": { "maxLambdaSize": "15mb", "runtime": "python3.9" }
-    }
-  ],
-  "routes": [
-    {
-      "src": "/static/(.*)",
-      "dest": "/static/$1"
-    },
-    {
-      "src": "/images/(.*)",
-      "dest": "/images/$1"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "api/index.py"
-    }
-  ]
-}
-```
-
-This configuration:
-- Builds the Flask app as a serverless function
-- Routes static files and images appropriately
-- Routes all other requests to the Flask app
-
-## Post-Deployment
-
-### Verify Deployment
-
-1. Visit your Vercel deployment URL (e.g., `https://cmsc173-presenter.vercel.app`)
-2. Check that the homepage loads with all modules listed
-3. Test a module page to ensure HTML presentations load
-4. If using Supabase, verify analytics are tracking
-
-### Troubleshooting
-
-**Issue: 500 Internal Server Error**
-- Check Vercel function logs in the dashboard
-- Verify all environment variables are set correctly
-- Ensure Supabase credentials are valid (if using Supabase features)
-
-**Issue: Static files (images) not loading**
-- Verify images are in the `images/` directory
-- Check that .vercelignore doesn't exclude the images folder
-- Ensure image paths in HTML templates use `/images/filename`
-
-**Issue: Module views not incrementing**
-- Verify Supabase environment variables are set
-- Check that the `module_views` table exists in Supabase
-- Ensure the `increment_module_view` function is created in Supabase
-
-**Issue: Group Portal not working**
-- Verify admin credentials environment variables are set
-- Check Supabase tables: `groups`, `group_members`, `group_documents`
-- Ensure Flask secret key is set for session management
-
-## Supabase Database Setup
-
-If you're using Supabase for analytics and group portal features, run these SQL commands in your Supabase SQL Editor:
-
-### 1. Module Views Table
 ```sql
-CREATE TABLE module_views (
-  module_number INT PRIMARY KEY,
-  view_count INT DEFAULT 0
-);
-```
-
-### 2. Increment View Function
-```sql
+-- Function to increment module views
 CREATE OR REPLACE FUNCTION increment_module_view(module_id INT)
 RETURNS VOID AS $$
 BEGIN
@@ -190,78 +43,201 @@ END;
 $$ LANGUAGE plpgsql;
 ```
 
-### 3. Group Portal Tables
-```sql
--- Groups table
-CREATE TABLE groups (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  group_name TEXT NOT NULL,
-  project_title TEXT,
-  created_at TIMESTAMP DEFAULT NOW()
-);
+### Get Supabase Credentials
 
--- Group members table
-CREATE TABLE group_members (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
-  member_name TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT NOW()
-);
+1. Go to your Supabase project
+2. Navigate to **Settings** → **API**
+3. Copy:
+   - Project URL (SUPABASE_URL)
+   - anon/public key (SUPABASE_ANON_KEY)
 
--- Group documents table
-CREATE TABLE group_documents (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  group_id UUID REFERENCES groups(id) ON DELETE CASCADE,
-  document_title TEXT NOT NULL,
-  file_path TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT NOW()
-);
+---
+
+## 2. Vercel Environment Variables
+
+### Required Variables
+
+Set these in **Vercel Dashboard** → **Your Project** → **Settings** → **Environment Variables**:
+
+| Variable | Value | Environment |
+|----------|-------|-------------|
+| `SUPABASE_URL` | `https://xxx.supabase.co` | Production, Preview, Development |
+| `SUPABASE_ANON_KEY` | Your Supabase anon key | Production, Preview, Development |
+| `FLASK_SECRET_KEY` | Generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"` | Production, Preview, Development |
+| `ADMIN_USERNAME` | `admin` (or your choice) | Production |
+| `ADMIN_PASSWORD_HASH` | See "Generate Password Hash" below | Production |
+| `ALLOWED_ORIGINS` | Your production domain (e.g., `https://yourapp.vercel.app`) | Production |
+
+### Generate Password Hash
+
+```bash
+# Generate hash for admin password
+python3 -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('YOUR_PASSWORD_HERE'))"
 ```
 
-## Updating the Deployment
+Copy the output and use it as `ADMIN_PASSWORD_HASH`.
 
-### Via CLI:
+### Set Environment Variables via CLI
+
 ```bash
-cd presenter_app
+# Install Vercel CLI
+npm i -g vercel
+
+# Login
+vercel login
+
+# Link project
+vercel link
+
+# Set environment variables
+vercel env add SUPABASE_URL
+vercel env add SUPABASE_ANON_KEY
+vercel env add FLASK_SECRET_KEY
+vercel env add ADMIN_USERNAME
+vercel env add ADMIN_PASSWORD_HASH
+vercel env add ALLOWED_ORIGINS
+```
+
+---
+
+## 3. Quick Deployment Steps
+
+### Deploy to Production
+
+```bash
+# Option 1: Push to Git (Auto-deploys)
+git add .
+git commit -m "Deploy to production"
+git push origin main
+
+# Option 2: Deploy via CLI
 vercel --prod
 ```
 
-### Via GitHub:
-- Simply push changes to your main branch
-- Vercel will automatically redeploy
+---
 
-## Custom Domain (Optional)
+## 4. Post-Deployment Checklist
 
-To use a custom domain:
+### Test Core Functionality
 
-1. Go to your project settings in Vercel
-2. Navigate to "Domains"
-3. Add your custom domain
-4. Update your DNS records as instructed by Vercel
+- [ ] Homepage loads correctly
+- [ ] Static files (CSS/JS/images) load
+- [ ] Admin login works
+- [ ] Group creation/management works
+- [ ] Document upload works
+- [ ] Database queries work
+- [ ] API endpoints respond
+- [ ] Session management works
 
-## Monitoring
+### Security Checks
 
-- **Function Logs**: View real-time logs in the Vercel dashboard under "Deployments" > "Functions"
-- **Analytics**: Vercel provides built-in analytics for page views and performance
-- **Supabase Logs**: Check Supabase dashboard for database queries and errors
+- [x] `.env` file is gitignored
+- [ ] All secrets are in Vercel environment variables
+- [ ] CORS is restricted to your domain
+- [ ] Admin password is hashed
+- [ ] HTTPS is enforced (automatic)
+- [ ] File upload validation works
 
-## Security Notes
+---
 
-1. **Never commit** `.env` file to Git
-2. **Rotate secrets** regularly (Flask secret key, admin credentials)
-3. **Use environment variables** for all sensitive data
-4. **Enable Supabase Row Level Security (RLS)** for production databases
-5. **Consider rate limiting** for API endpoints in production
+## 5. Environment Variables Summary
 
-## Support
+**Local (in `.env`):**
+```bash
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_ANON_KEY=your_key_here
+FLASK_SECRET_KEY=your_secret_here
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...
+ALLOWED_ORIGINS=http://localhost:*
+```
 
-For issues specific to:
-- **Vercel deployment**: https://vercel.com/docs
-- **Supabase setup**: https://supabase.com/docs
-- **Flask configuration**: https://flask.palletsprojects.com/
+**Production (in Vercel Dashboard):**
+- Same variables as above
+- Change `ALLOWED_ORIGINS` to your production domain
+- Generate new `FLASK_SECRET_KEY` for production
 
-## Cost
+---
 
-- **Vercel**: Free tier includes 100GB bandwidth and serverless function invocations
-- **Supabase**: Free tier includes 500MB database, 1GB file storage, 2GB bandwidth
-- Most educational use cases will fit within free tiers
+## 6. Common Issues & Solutions
+
+**500 Internal Server Error**
+- Check Vercel function logs: `vercel logs`
+- Verify all environment variables are set
+- Check Supabase connection
+
+**CORS Errors**
+- Update `ALLOWED_ORIGINS` in Vercel environment variables
+- Include your production domain
+
+**Session Not Persisting**
+- Verify `FLASK_SECRET_KEY` is set
+- Check cookie settings are correct
+
+**Static Files Not Loading**
+- Verify `vercel.json` routes configuration
+- Check file paths are correct
+
+---
+
+## 7. Monitoring
+
+### View Logs
+```bash
+vercel logs
+```
+
+### Vercel Dashboard
+- **Functions**: Monitor invocations
+- **Analytics**: Track performance
+- **Deployments**: View history and rollback
+
+---
+
+## 8. Rollback
+
+If deployment fails:
+
+**Via Dashboard:**
+1. Go to Deployments
+2. Find last working deployment
+3. Click **⋯** → **Promote to Production**
+
+**Via CLI:**
+```bash
+vercel rollback [deployment-url]
+```
+
+---
+
+## Quick Commands Reference
+
+```bash
+# Deploy to production
+vercel --prod
+
+# View logs
+vercel logs
+
+# List environment variables
+vercel env ls
+
+# Pull environment variables locally
+vercel env pull .env.local
+```
+
+---
+
+**Status**: ✅ Ready for deployment
+
+**Current Issues Fixed:**
+- [x] Admin password now uses hash instead of plaintext
+- [x] All required files present
+- [x] Configuration verified
+
+**Next Steps:**
+1. Set environment variables in Vercel Dashboard
+2. Push to main branch or run `vercel --prod`
+3. Test production deployment
+4. Update `ALLOWED_ORIGINS` with production URL
+
