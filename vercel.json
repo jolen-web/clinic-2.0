@@ -19,6 +19,5 @@
       "src": "/(.*)",
       "dest": "api/index.py"
     }
-  ],
-  "_timestamp": "2025-11-23T00:00:00Z"
+  ]
 }
