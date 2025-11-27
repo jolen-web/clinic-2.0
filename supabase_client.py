@@ -16,14 +16,15 @@ def get_supabase_client() -> Client:
 
 # --- Supabase CRUD operations for Group Portal ---
 
-def create_group(group_name: str, project_title: str) -> dict:
+def create_group(group_name: str, project_title: str, class_id: str) -> dict:
     if not supabase:
         logger.error("Supabase client not initialized. Cannot create group.")
         return None
     try:
         response = supabase.table('groups').insert({
             "group_name": group_name,
-            "project_title": project_title
+            "project_title": project_title,
+            "class_id": class_id
         }).execute()
         logger.info(f"Group created: {response.data[0]['id'] if response.data else 'unknown'}")
         return response.data[0]
@@ -31,16 +32,20 @@ def create_group(group_name: str, project_title: str) -> dict:
         logger.error(f"Error creating group '{group_name}': {e}", exc_info=True)
         return None
 
-def add_group_member(group_id: str, member_name: str) -> dict:
+def add_group_member(group_id: str, member_name: str, student_id: str = None) -> dict:
     if not supabase:
         logger.error("Supabase client not initialized. Cannot add group member.")
         return None
     try:
-        response = supabase.table('group_members').insert({
+        member_data = {
             "group_id": group_id,
             "member_name": member_name
-        }).execute()
-        logger.info(f"Member '{member_name}' added to group {group_id}")
+        }
+        if student_id:
+            member_data["student_id"] = student_id
+        
+        response = supabase.table('group_members').insert(member_data).execute()
+        logger.info(f"Member '{member_name}' (student ID: {student_id}) added to group {group_id}")
         return response.data[0]
     except Exception as e:
         logger.error(f"Error adding member '{member_name}' to group {group_id}: {e}", exc_info=True)
@@ -291,32 +296,41 @@ def get_student_by_id(student_id: str) -> dict:
         logger.error(f"Error getting student by ID {student_id}: {e}", exc_info=True)
         return None
 
-def assign_student_to_group(group_id: str, student_id: str, role: str = "member") -> dict:
-    """Assign a student to a group"""
+def assign_student_to_group(group_id: str, student_id: str) -> bool:
+    """Assign a student to a group. A student can only be in one group."""
     if not supabase:
         logger.error("Supabase client not initialized. Cannot assign student to group.")
-        return None
+        return False
     try:
-        # Add group assignment
-        assignment_data = {
-            "group_id": group_id,
-            "student_id": student_id,
-            "role": role
-        }
-        response = supabase.table('group_assignments').insert(assignment_data).execute()
+        # Get current student info to check if already in a group, and fetch name for group_members table
+        response = supabase.table('students').select('group_id, first_name, last_name, campus_id').eq('id', student_id).single().execute()
 
-        # Update student's group_id and increment member count
-        supabase.table('students').update({"group_id": group_id}).eq('id', student_id).execute()
+        if response.data:
+            student_data = response.data[0]
+            if student_data.get('group_id') is not None:
+                logger.warning(f"Student {student_id} is already in a group {student_data.get('group_id')}. Cannot assign to multiple groups.")
+                return False
 
-        # Update group member count
-        members = supabase.table('group_assignments').select('*').eq('group_id', group_id).execute()
-        supabase.table('groups').update({"member_count": len(members.data)}).eq('id', group_id).execute()
+            # Assign student to group in the students table
+            supabase.table('students').update({'group_id': group_id}).eq('id', student_id).execute()
+            logger.info(f"Student {student_id} group_id updated to {group_id}")
 
-        logger.info(f"Student {student_id} assigned to group {group_id}")
-        return response.data[0] if response.data else None
+            # Add to group_members table for consistency and display purposes
+            member_name = f"{student_data.get('first_name', '')} {student_data.get('last_name', '')}".strip()
+            if not member_name: # Fallback if first/last name not available
+                member_name = student_data.get('campus_id', student_id)
+            
+            # The add_group_member function already exists and will handle inserting into group_members
+            add_group_member(group_id, member_name, student_id=student_id)
+
+            logger.info(f"Student {student_id} assigned to group {group_id}")
+            return True
+        else:
+            logger.warning(f"Student {student_id} not found. Cannot assign to group {group_id}.")
+            return False
     except Exception as e:
         logger.error(f"Error assigning student {student_id} to group {group_id}: {e}", exc_info=True)
-        return None
+        return False
 
 def get_student_group(student_id: str) -> dict:
     """Get full group details for a student"""
