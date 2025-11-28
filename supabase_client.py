@@ -306,23 +306,28 @@ def assign_student_to_group(group_id: str, student_id: str) -> bool:
         return False
     try:
         # Get current student info to check if already in a group, and fetch name for group_members table
-        response = supabase.table('students').select('group_id, first_name, last_name, campus_id').eq('id', student_id).single().execute()
+        response = supabase.table('students').select('group_id, first_name, last_name, campus_id').eq('id', student_id).execute()
 
-        if response.data:
+        if response.data and len(response.data) > 0:
+            # Query returns a list, so get the first (and should be only) result
             student_data = response.data[0]
+            logger.info(f"Found student {student_id}: {student_data.get('first_name')} {student_data.get('last_name')}, current group_id={student_data.get('group_id')}")
+
             if student_data.get('group_id') is not None:
                 logger.warning(f"Student {student_id} is already in a group {student_data.get('group_id')}. Cannot assign to multiple groups.")
                 return False
 
             # Assign student to group in the students table
-            supabase.table('students').update({'group_id': group_id}).eq('id', student_id).execute()
+            update_result = supabase.table('students').update({'group_id': group_id}).eq('id', student_id).execute()
+            logger.info(f"Student {student_id} group_id update result: {update_result}")
             logger.info(f"Student {student_id} group_id updated to {group_id}")
 
             # Add to group_members table for consistency and display purposes
             member_name = f"{student_data.get('first_name', '')} {student_data.get('last_name', '')}".strip()
             if not member_name: # Fallback if first/last name not available
                 member_name = student_data.get('campus_id', student_id)
-            
+
+            logger.info(f"Adding {member_name} to group_members for group {group_id}")
             # The add_group_member function already exists and will handle inserting into group_members
             add_group_member(group_id, member_name, student_id=student_id)
 
