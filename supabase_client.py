@@ -16,16 +16,19 @@ def get_supabase_client() -> Client:
 
 # --- Supabase CRUD operations for Group Portal ---
 
-def create_group(group_name: str, project_title: str, class_id: str) -> dict:
+def create_group(group_name: str, project_title: str, class_id: str = None) -> dict:
     if not supabase:
         logger.error("Supabase client not initialized. Cannot create group.")
         return None
     try:
-        response = supabase.table('groups').insert({
+        group_data = {
             "group_name": group_name,
-            "project_title": project_title,
-            "class_id": class_id
-        }).execute()
+            "project_title": project_title
+        }
+        if class_id:
+            group_data["class_id"] = class_id
+
+        response = supabase.table('groups').insert(group_data).execute()
         logger.info(f"Group created: {response.data[0]['id'] if response.data else 'unknown'}")
         return response.data[0]
     except Exception as e:
