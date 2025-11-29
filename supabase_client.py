@@ -225,7 +225,9 @@ def add_stage_document(group_id: str, stage_id: str, document_title: str, docume
         logger.error(f"Error adding stage document '{document_title}': {e}", exc_info=True)
         return None
 
-def update_group_project_info(group_id: str, problem_statement: str = None, dataset_source: str = None, dataset_size: int = None) -> bool:
+def update_group_project_info(group_id: str, problem_statement: str = None, dataset_source: str = None,
+                             dataset_size: int = None, title: str = None, description: str = None,
+                             objectives: str = None, methodology: str = None) -> bool:
     """Update group's project information"""
     if not supabase:
         logger.error("Supabase client not initialized. Cannot update group project info.")
@@ -238,9 +240,17 @@ def update_group_project_info(group_id: str, problem_statement: str = None, data
             update_data["dataset_source"] = dataset_source
         if dataset_size:
             update_data["dataset_size"] = dataset_size
+        if title is not None:
+            update_data["project_title"] = title
+        if description is not None:
+            update_data["project_description"] = description
+        if objectives is not None:
+            update_data["project_objectives"] = objectives
+        if methodology is not None:
+            update_data["project_methodology"] = methodology
 
         response = supabase.table('groups').update(update_data).eq('id', group_id).execute()
-        logger.info(f"Project info updated for group {group_id}")
+        logger.info(f"Project info updated for group {group_id}: {update_data}")
         return len(response.data) > 0
     except Exception as e:
         logger.error(f"Error updating group project info for {group_id}: {e}", exc_info=True)
@@ -521,6 +531,10 @@ def get_group_with_submissions(group_id: str) -> dict:
         group = group_response.data[0] if group_response.data else None
 
         if group:
+            # Get members
+            members_response = supabase.table('group_members').select('*').eq('group_id', group_id).execute()
+            group['members'] = members_response.data if members_response.data else []
+
             # Get submissions
             submissions_response = supabase.table('group_submissions').select('*').eq('group_id', group_id).order('stage_number', desc=False).execute()
             group['submissions'] = submissions_response.data
@@ -529,7 +543,7 @@ def get_group_with_submissions(group_id: str) -> dict:
             feedback_response = supabase.table('group_feedback').select('*').eq('group_id', group_id).execute()
             group['feedback'] = {fb['stage_number']: fb for fb in feedback_response.data}
 
-            logger.info(f"Retrieved group {group_id} with submissions and feedback")
+            logger.info(f"Retrieved group {group_id} with {len(group['members'])} members, submissions and feedback")
         return group
     except Exception as e:
         logger.error(f"Error getting group with submissions: {e}", exc_info=True)
