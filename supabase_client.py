@@ -75,7 +75,7 @@ def get_groups() -> list:
         logger.error("Supabase client not initialized. Cannot get groups.")
         return []
     try:
-        response = supabase.table('groups').select('*').execute()
+        response = supabase.table('groups').select('*').eq('is_active', True).execute()
         logger.info(f"Retrieved {len(response.data)} groups")
         return response.data
     except Exception as e:
@@ -493,12 +493,12 @@ def update_group_credentials(group_id: str, username: str, password_hash: str) -
         return False
 
 def get_group_by_username(username: str) -> dict:
-    """Fetch group by username"""
+    """Fetch group by username (only active groups)"""
     if not supabase:
         logger.error("Supabase client not initialized. Cannot get group.")
         return None
     try:
-        response = supabase.table('groups').select('*').eq('username', username).execute()
+        response = supabase.table('groups').select('*').eq('username', username).eq('is_active', True).execute()
         group = response.data[0] if response.data else None
         if group:
             logger.info(f"Retrieved group for username: {username}")
