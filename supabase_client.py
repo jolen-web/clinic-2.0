@@ -595,3 +595,156 @@ def get_group_feedback(group_id: str, stage_number: int) -> dict:
     except Exception as e:
         logger.error(f"Error getting feedback: {e}", exc_info=True)
         return None
+
+# --- Class and Student Management Functions ---
+
+def get_class_by_code_section(course_code: str, section: str) -> dict:
+    """Get a class by course code and section."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get class.")
+        return None
+    try:
+        response = supabase.table('classes').select('*').eq('course_code', course_code).eq('section', section).execute()
+        logger.debug(f"DEBUG: Query returned {len(response.data)} results")
+        result = response.data[0] if response.data else None
+        logger.debug(f"DEBUG: Returning first result: {result}")
+        return result
+    except Exception as e:
+        logger.error(f"Error getting class by code/section {course_code}/{section}: {e}", exc_info=True)
+        return None
+
+def get_students_by_class(class_id: str) -> list:
+    """Get all students in a class."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get students.")
+        return []
+    try:
+        response = supabase.table('students').select('*').eq('class_id', class_id).execute()
+        logger.info(f"Retrieved {len(response.data)} students for class {class_id}")
+        return response.data
+    except Exception as e:
+        logger.error(f"Error getting students for class {class_id}: {e}", exc_info=True)
+        return []
+
+def get_ungrouped_students(class_id: str) -> list:
+    """Get students without a group in a class."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get ungrouped students.")
+        return []
+    try:
+        response = supabase.table('students').select('*').eq('class_id', class_id).is_('group_id', 'null').execute()
+        logger.info(f"Retrieved {len(response.data)} ungrouped students for class {class_id}")
+        return response.data
+    except Exception as e:
+        logger.error(f"Error getting ungrouped students for class {class_id}: {e}", exc_info=True)
+        return []
+
+def get_grouped_students(class_id: str) -> list:
+    """Get students in groups with their group information."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get grouped students.")
+        return []
+    try:
+        # Get all students in the class that have a group_id (NOT NULL)
+        response = supabase.table('students').select('*').eq('class_id', class_id).not_('group_id', 'is', 'null').execute()
+
+        students = response.data
+
+        # For each student, fetch their group information
+        for student in students:
+            if student.get('group_id'):
+                group_response = supabase.table('groups').select('group_name, id, username').eq('id', student['group_id']).execute()
+                if group_response.data:
+                    group = group_response.data[0]
+                    student['group_name'] = group.get('group_name', 'Unknown Group')
+                    student['group_username'] = group.get('username')
+                else:
+                    student['group_name'] = 'Ungrouped'
+                    student['group_username'] = None
+
+        logger.info(f"Retrieved {len(students)} grouped students for class {class_id}")
+        return students
+    except Exception as e:
+        logger.error(f"Error getting grouped students for class {class_id}: {e}", exc_info=True)
+        return []
+
+def get_student_by_campus_id(campus_id: str) -> dict:
+    """Get a student by campus ID."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get student.")
+        return None
+    try:
+        response = supabase.table('students').select('*').eq('campus_id', campus_id).execute()
+        student = response.data[0] if response.data else None
+        if student:
+            logger.info(f"Retrieved student with campus ID: {campus_id}")
+        return student
+    except Exception as e:
+        logger.error(f"Error getting student by campus ID {campus_id}: {e}", exc_info=True)
+        return None
+
+def get_group_members(group_id: str) -> list:
+    """Get all members of a group."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get group members.")
+        return []
+    try:
+        response = supabase.table('group_members').select('*').eq('group_id', group_id).execute()
+        logger.info(f"Retrieved {len(response.data)} members for group {group_id}")
+        return response.data
+    except Exception as e:
+        logger.error(f"Error getting group members for {group_id}: {e}", exc_info=True)
+        return []
+
+def unassign_student_from_group(student_id: str) -> bool:
+    """Unassign a student from their group."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot unassign student.")
+        return False
+    try:
+        response = supabase.table('students').update({'group_id': None}).eq('id', student_id).execute()
+        logger.info(f"Student {student_id} unassigned from group")
+        return True
+    except Exception as e:
+        logger.error(f"Error unassigning student {student_id}: {e}", exc_info=True)
+        return False
+
+def upload_submission_file(file_path: str, file_name: str) -> str:
+    """Upload a submission file to storage."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot upload file.")
+        return None
+    try:
+        with open(file_path, 'rb') as f:
+            response = supabase.storage.from_('submissions').upload(file_name, f)
+        logger.info(f"File uploaded: {file_name}")
+        return file_name
+    except Exception as e:
+        logger.error(f"Error uploading file {file_name}: {e}", exc_info=True)
+        return None
+
+def get_submission_file_url(file_name: str) -> str:
+    """Get the URL for a submission file."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot get file URL.")
+        return None
+    try:
+        url = supabase.storage.from_('submissions').get_public_url(file_name)
+        logger.info(f"Retrieved URL for file: {file_name}")
+        return url
+    except Exception as e:
+        logger.error(f"Error getting URL for file {file_name}: {e}", exc_info=True)
+        return None
+
+def delete_submission_file(file_name: str) -> bool:
+    """Delete a submission file from storage."""
+    if not supabase:
+        logger.error("Supabase client not initialized. Cannot delete file.")
+        return False
+    try:
+        supabase.storage.from_('submissions').remove([file_name])
+        logger.info(f"File deleted: {file_name}")
+        return True
+    except Exception as e:
+        logger.error(f"Error deleting file {file_name}: {e}", exc_info=True)
+        return False
