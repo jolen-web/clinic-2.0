@@ -646,9 +646,9 @@ def get_grouped_students(class_id: str) -> list:
         return []
     try:
         # Get all students in the class
-        logger.debug(f"Fetching all students for class {class_id}")
+        logger.info(f"[GROUPED] Fetching all students for class {class_id}")
         response = supabase.table('students').select('*').eq('class_id', class_id).execute()
-        logger.debug(f"Got {len(response.data)} total students")
+        logger.info(f"[GROUPED] Got {len(response.data)} total students")
 
         # Filter for students with a group_id (not None)
         students = [s for s in response.data if s.get('group_id') is not None]
@@ -672,10 +672,10 @@ def get_grouped_students(class_id: str) -> list:
                 student['group_name'] = 'Error'
                 student['group_username'] = None
 
-        logger.info(f"Retrieved {len(students)} grouped students for class {class_id}")
+        logger.info(f"[GROUPED] Retrieved {len(students)} grouped students for class {class_id}")
         return students
     except Exception as e:
-        logger.error(f"Error getting grouped students for class {class_id}: {e}", exc_info=True)
+        logger.error(f"[GROUPED] Error getting grouped students for class {class_id}: {e}", exc_info=True)
         return []
 
 def get_student_by_campus_id(campus_id: str) -> dict:
