@@ -654,22 +654,37 @@ def get_grouped_students(class_id: str) -> list:
         students = [s for s in response.data if s.get('group_id') is not None]
         logger.debug(f"Filtered to {len(students)} students with group_id")
 
-        # For each student, fetch their group information
-        for idx, student in enumerate(students):
-            try:
-                if student.get('group_id'):
-                    logger.debug(f"Fetching group info for student {idx}")
-                    group_response = supabase.table('groups').select('group_name, id, username').eq('id', student['group_id']).execute()
-                    if group_response and group_response.data:
-                        group = group_response.data[0]
-                        student['group_name'] = group.get('group_name', 'Unknown Group')
-                        student['group_username'] = group.get('username')
-                    else:
-                        student['group_name'] = 'Ungrouped'
-                        student['group_username'] = None
-            except Exception as e:
-                logger.error(f"Error fetching group for student {student.get('id')}: {e}")
-                student['group_name'] = 'Error'
+        if not students:
+            logger.info(f"[GROUPED] No grouped students found for class {class_id}")
+            return []
+
+        # Get unique group IDs from the filtered students
+        unique_group_ids = list(set([s['group_id'] for s in students if s.get('group_id')]))
+        logger.debug(f"Found {len(unique_group_ids)} unique groups")
+
+        # Fetch all group information at once (more efficient than per-student queries)
+        groups_map = {}
+        try:
+            # Query groups by their IDs using in() filter
+            # Note: Supabase doesn't have a direct "in" operator, so we fetch one at a time
+            # but we cache the results to avoid duplicate queries
+            for group_id in unique_group_ids:
+                group_response = supabase.table('groups').select('id, group_name, username').eq('id', group_id).execute()
+                if group_response and group_response.data:
+                    groups_map[group_id] = group_response.data[0]
+            logger.debug(f"Successfully fetched {len(groups_map)} group records")
+        except Exception as e:
+            logger.error(f"Error fetching group information: {e}")
+
+        # Enrich students with their group information
+        for student in students:
+            group_id = student.get('group_id')
+            if group_id in groups_map:
+                group = groups_map[group_id]
+                student['group_name'] = group.get('group_name', 'Unknown Group')
+                student['group_username'] = group.get('username')
+            else:
+                student['group_name'] = 'Unknown Group'
                 student['group_username'] = None
 
         logger.info(f"[GROUPED] Retrieved {len(students)} grouped students for class {class_id}")
