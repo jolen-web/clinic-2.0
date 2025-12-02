@@ -645,22 +645,32 @@ def get_grouped_students(class_id: str) -> list:
         logger.error("Supabase client not initialized. Cannot get grouped students.")
         return []
     try:
-        # Get all students in the class that have a group_id (NOT NULL)
-        response = supabase.table('students').select('*').eq('class_id', class_id).not_('group_id', 'is', 'null').execute()
+        # Get all students in the class
+        logger.debug(f"Fetching all students for class {class_id}")
+        response = supabase.table('students').select('*').eq('class_id', class_id).execute()
+        logger.debug(f"Got {len(response.data)} total students")
 
-        students = response.data
+        # Filter for students with a group_id (not None)
+        students = [s for s in response.data if s.get('group_id') is not None]
+        logger.debug(f"Filtered to {len(students)} students with group_id")
 
         # For each student, fetch their group information
-        for student in students:
-            if student.get('group_id'):
-                group_response = supabase.table('groups').select('group_name, id, username').eq('id', student['group_id']).execute()
-                if group_response.data:
-                    group = group_response.data[0]
-                    student['group_name'] = group.get('group_name', 'Unknown Group')
-                    student['group_username'] = group.get('username')
-                else:
-                    student['group_name'] = 'Ungrouped'
-                    student['group_username'] = None
+        for idx, student in enumerate(students):
+            try:
+                if student.get('group_id'):
+                    logger.debug(f"Fetching group info for student {idx}")
+                    group_response = supabase.table('groups').select('group_name,id,username').eq('id', student['group_id']).execute()
+                    if group_response and group_response.data:
+                        group = group_response.data[0]
+                        student['group_name'] = group.get('group_name', 'Unknown Group')
+                        student['group_username'] = group.get('username')
+                    else:
+                        student['group_name'] = 'Ungrouped'
+                        student['group_username'] = None
+            except Exception as e:
+                logger.error(f"Error fetching group for student {student.get('id')}: {e}")
+                student['group_name'] = 'Error'
+                student['group_username'] = None
 
         logger.info(f"Retrieved {len(students)} grouped students for class {class_id}")
         return students
