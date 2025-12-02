@@ -659,7 +659,7 @@ def get_grouped_students(class_id: str) -> list:
             try:
                 if student.get('group_id'):
                     logger.debug(f"Fetching group info for student {idx}")
-                    group_response = supabase.table('groups').select('group_name,id,username').eq('id', student['group_id']).execute()
+                    group_response = supabase.table('groups').select('group_name, id, username').eq('id', student['group_id']).execute()
                     if group_response and group_response.data:
                         group = group_response.data[0]
                         student['group_name'] = group.get('group_name', 'Unknown Group')
