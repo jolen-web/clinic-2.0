@@ -82,8 +82,8 @@ def get_groups() -> list:
         for group in groups:
             group_id = group.get('id')
             if group_id:
-                # Get members with student details
-                members_response = supabase.table('group_members').select('id, student_id, group_id').eq('group_id', group_id).execute()
+                # Get members with all their fields (including existing member_name)
+                members_response = supabase.table('group_members').select('*').eq('group_id', group_id).execute()
                 members = members_response.data if members_response.data else []
 
                 # Enrich members with student information
@@ -91,6 +91,7 @@ def get_groups() -> list:
                 for member in members:
                     student_id = member.get('student_id')
                     if student_id:
+                        # Try to enrich with student data
                         student_response = supabase.table('students').select('id, first_name, last_name, email, campus_id').eq('id', student_id).execute()
                         if student_response.data:
                             student = student_response.data[0]
@@ -99,6 +100,7 @@ def get_groups() -> list:
                             member['member_name'] = f"{student.get('first_name', '')} {student.get('last_name', '')}".strip()
                             member['email'] = student.get('email', '')
                             member['campus_id'] = student.get('campus_id', '')
+                    # If no student data, keep existing member_name field from group_members table
                     enriched_members.append(member)
 
                 group['group_members'] = enriched_members
