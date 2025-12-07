@@ -76,8 +76,37 @@ def get_groups() -> list:
         return []
     try:
         response = supabase.table('groups').select('*').eq('is_active', True).execute()
-        logger.info(f"Retrieved {len(response.data)} groups")
-        return response.data
+        groups = response.data if response.data else []
+
+        # Enrich each group with member data
+        for group in groups:
+            group_id = group.get('id')
+            if group_id:
+                # Get members with student details
+                members_response = supabase.table('group_members').select('id, student_id, group_id').eq('group_id', group_id).execute()
+                members = members_response.data if members_response.data else []
+
+                # Enrich members with student information
+                enriched_members = []
+                for member in members:
+                    student_id = member.get('student_id')
+                    if student_id:
+                        student_response = supabase.table('students').select('id, first_name, last_name, email, campus_id').eq('id', student_id).execute()
+                        if student_response.data:
+                            student = student_response.data[0]
+                            member['first_name'] = student.get('first_name', '')
+                            member['last_name'] = student.get('last_name', '')
+                            member['member_name'] = f"{student.get('first_name', '')} {student.get('last_name', '')}".strip()
+                            member['email'] = student.get('email', '')
+                            member['campus_id'] = student.get('campus_id', '')
+                    enriched_members.append(member)
+
+                group['group_members'] = enriched_members
+            else:
+                group['group_members'] = []
+
+        logger.info(f"Retrieved {len(groups)} groups with enriched member data")
+        return groups
     except Exception as e:
         logger.error(f"Error getting groups: {e}", exc_info=True)
         return []
@@ -149,7 +178,14 @@ def update_stage_status(stage_id: str, status: str, grade: float = None, feedbac
         logger.info(f"Stage {stage_id} updated with status: {status}")
         return len(response.data) > 0
     except Exception as e:
-        logger.error(f"Error updating stage {stage_id}: {e}", exc_info=True)
+        error_msg = str(e)
+        # Handle missing columns in project_stages table
+        if "status" in error_msg and "does not exist" in error_msg:
+            logger.warning(f"project_stages table missing 'status' column. This needs to be added in Supabase.")
+        elif "project_stages" in error_msg:
+            logger.warning(f"project_stages table schema issue: {error_msg[:100]}")
+        else:
+            logger.error(f"Error updating stage {stage_id}: {e}", exc_info=True)
         return False
 
 def get_project_models(group_id: str) -> list:
@@ -181,7 +217,12 @@ def add_project_model(group_id: str, model_name: str, model_type: str, metrics: 
         logger.info(f"Model '{model_name}' added for group {group_id}")
         return response.data[0] if response.data else None
     except Exception as e:
-        logger.error(f"Error adding model '{model_name}' for group {group_id}: {e}", exc_info=True)
+        error_msg = str(e)
+        # Handle missing table gracefully
+        if "project_models" in error_msg and "does not exist" in error_msg:
+            logger.warning(f"project_models table does not exist. This table needs to be created in Supabase.")
+        else:
+            logger.error(f"Error adding model '{model_name}' for group {group_id}: {e}", exc_info=True)
         return None
 
 def get_stage_documents(group_id: str, stage_id: str = None) -> list:
@@ -531,9 +572,26 @@ def get_group_with_submissions(group_id: str) -> dict:
         group = group_response.data[0] if group_response.data else None
 
         if group:
-            # Get members
-            members_response = supabase.table('group_members').select('*').eq('group_id', group_id).execute()
-            group['members'] = members_response.data if members_response.data else []
+            # Get members with student details
+            members_response = supabase.table('group_members').select('id, student_id, group_id').eq('group_id', group_id).execute()
+            members = members_response.data if members_response.data else []
+
+            # Enrich members with student information
+            enriched_members = []
+            for member in members:
+                student_id = member.get('student_id')
+                if student_id:
+                    student_response = supabase.table('students').select('id, first_name, last_name, email, campus_id').eq('id', student_id).execute()
+                    if student_response.data:
+                        student = student_response.data[0]
+                        member['first_name'] = student.get('first_name', '')
+                        member['last_name'] = student.get('last_name', '')
+                        member['member_name'] = f"{student.get('first_name', '')} {student.get('last_name', '')}".strip()
+                        member['email'] = student.get('email', '')
+                        member['campus_id'] = student.get('campus_id', '')
+                enriched_members.append(member)
+
+            group['members'] = enriched_members
 
             # Get submissions
             submissions_response = supabase.table('group_submissions').select('*').eq('group_id', group_id).order('stage_number', desc=False).execute()
